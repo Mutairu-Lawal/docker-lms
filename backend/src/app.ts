@@ -1,8 +1,8 @@
-import express from "express";
 import cors from "cors";
+import express from "express";
 import { env } from "./config/env.js";
-import { apiRouter } from "./routes/api.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
+import { apiRouter } from "./routes/api.js";
 
 export const app = express();
 app.use(cors({ origin: env.FRONTEND_URL }));

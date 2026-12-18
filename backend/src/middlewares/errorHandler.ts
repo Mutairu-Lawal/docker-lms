@@ -22,12 +22,10 @@ export const errorHandler: ErrorRequestHandler = (
 	_next,
 ) => {
 	if (error instanceof ZodError) {
-		res
-			.status(400)
-			.json({
-				error: "Validation failed",
-				details: error.flatten().fieldErrors,
-			});
+		res.status(400).json({
+			error: "Validation failed",
+			details: error.flatten().fieldErrors,
+		});
 		return;
 	}
 	if (error instanceof AppError) {
