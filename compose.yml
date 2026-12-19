@@ -67,3 +67,5 @@ networks:
 
 volumes:
   db-data:
+    external: true
+    name: c2c40439f8054df571254b6c378e3a18d36f47deadab2297468b66ab5b870d3d
