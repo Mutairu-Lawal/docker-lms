@@ -1,153 +1,204 @@
-# Learnspace LMS — TypeScript full-stack learning project
+# Learnspace LMS
 
-A small Learning Management System built with React + Vite + TypeScript, Express + TypeScript, PostgreSQL, Prisma, and Zod. It deliberately has **no authentication** and is intended for local development and later Docker practice.
+A full-stack Learning Management System built with React, Vite, TypeScript, Express, Prisma, PostgreSQL, and Docker.
+
+The app includes a demo student, course browsing, enrollment, lesson progress tracking, a student dashboard, and a development-only admin interface.
+
+## Technology
+
+- Frontend: React 19, Vite 6, TypeScript, React Router, Tailwind CSS 4
+- Backend: Express 5, TypeScript, Zod
+- Database: PostgreSQL 16 with Prisma 6
+- Container runtime: Docker Compose
+- Demo student: Alex Morgan (`student@demo.local`)
 
 ## Architecture
 
 ```text
-Browser (React / Vite :5173)
-        | Fetch REST API
-        v
-Express API (:5000) ---- Prisma ORM
-                              |
-                              v
-                       PostgreSQL (:5432)
+Browser
+   |
+   | Docker: http://localhost:8081
+   v
+Nginx (frontend container)
+   | /api reverse proxy
+   v
+Express API (backend container, port 3000)
+   |
+   v
+Prisma -> PostgreSQL (db container, port 5432 internally)
 ```
 
-`frontend/` and `backend/` are independent npm applications. PostgreSQL is a separate local service. The frontend never connects directly to the database.
+PostgreSQL data is stored in the Compose volume `c2c40439f8054df571254b6c378e3a18d36f47deadab2297468b66ab5b870d3d`. For Docker, `db` is the database hostname; `localhost` refers to the current container and must not be used there.
 
-## Requirements
+## Run with Docker
 
-- Node.js 20.19+ (or 22.12+ recommended)
-- npm 10+
-- PostgreSQL 14+
+### Prerequisites
+
+- Docker Desktop or Docker Engine
+- Docker Compose
+
+### Start
+
+From the repository root:
+
+```powershell
+Copy-Item .env.example .env
+docker volume create c2c40439f8054df571254b6c378e3a18d36f47deadab2297468b66ab5b870d3d
+docker compose up --build
+```
+
+Open:
+
+- Application: http://localhost:8081
+- API health: http://localhost:8081/api/health
+
+The Compose backend automatically:
+
+1. Applies Prisma migrations.
+2. Seeds the demo student and courses.
+3. Starts the Express API.
+
+### Docker environment
+
+The root `.env` file is required by `compose.yml`:
+
+```dotenv
+POSTGRES_PASSWORD=postgres
+DATABASE_URL=postgresql://postgres:postgres@db:5432/docker_lms?schema=public
+FRONTEND_URL=http://localhost:8081
+```
+
+Use a strong password and keep the password consistent in `POSTGRES_PASSWORD` and `DATABASE_URL` for any shared deployment.
+
+### Docker persistence
+
+Course, enrollment, and lesson-progress records persist in the named PostgreSQL volume.
+
+```powershell
+# Stop containers but keep database data
+docker compose down
+
+# Start the existing database again
+docker compose up
+
+# Remove containers and data (destructive)
+docker compose down -v
+```
+
+Do not use `docker compose down -v` unless you want to erase all LMS data.
+
+### Rebuild after code changes
+
+```powershell
+docker compose up --build
+```
+
+## Run locally
+
+### Prerequisites
+
+- Node.js 24 (recommended)
+- npm
+- PostgreSQL 14 or newer
 - Git (optional)
 
-## 1. Create the database
+### 1. Create the local database
 
-Start PostgreSQL locally, then create a database named `docker_lms`.
-
-Using `psql`:
+Start PostgreSQL and create the database:
 
 ```sql
 CREATE DATABASE docker_lms;
 ```
 
-The default development connection string is:
-
-```text
-postgresql://postgres:postgres@localhost:5432/docker_lms?schema=public
-```
-
-Change the username/password/host to match your local PostgreSQL installation.
-
-## 2. Configure and start the backend
-
-```bash
-cd backend
-npm install
-```
-
-Copy `.env.example` to `.env` and edit `DATABASE_URL` if required. PowerShell:
+### 2. Configure and start the backend
 
 ```powershell
+cd backend
 Copy-Item .env.example .env
-```
-
-macOS/Linux:
-
-```bash
-cp .env.example .env
-```
-
-Apply the checked-in migration, generate the Prisma client, and seed the demo data:
-
-```bash
+npm ci
 npm run db:generate
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-The API is available at `http://localhost:5000`. Health check: `http://localhost:5000/api/health`.
+The default backend URL is http://localhost:5000.
 
-Demo student: **Alex Morgan** (`student@demo.local`). The frontend obtains the seeded student's database ID from `GET /api/students/demo`; do not hardcode IDs.
+The backend `.env` example contains:
 
-## 3. Start the frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
+```dotenv
+PORT=5000
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/docker_lms?schema=public
+FRONTEND_URL=http://localhost:5173
+NODE_ENV=development
 ```
 
-Copy `.env.example` to `.env` (default `VITE_API_URL=http://localhost:5000`):
+Adjust `DATABASE_URL` if PostgreSQL uses different credentials or port settings.
+
+### 3. Start the frontend
+
+In another terminal:
 
 ```powershell
-Copy-Item .env.example .env
-```
-
-or `cp .env.example .env` on macOS/Linux.
-
-Then run:
-
-```bash
+cd frontend
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open http://localhost:5173. Vite proxies `/api` to http://localhost:5000, so `VITE_API_URL` is not required for the standard setup.
 
 ## Features
 
-- Browse and search published courses; view course and lesson content.
-- Enroll the demo student in a course; duplicate enrollment is rejected with HTTP 409.
-- Mark lessons complete or incomplete. Progress is stored in PostgreSQL and the dashboard calculates completion percentage from persisted records.
-- Development-only admin UI to create, edit, and delete courses, and create/delete lessons. Lesson position is assigned automatically when a new lesson is created.
-- Relational constraints and cascading deletion for course lessons/enrollments/progress.
+- Browse and search published courses.
+- View course details and ordered lesson content.
+- Enroll the demo student in a course.
+- Prevent duplicate student/course enrollments.
+- Complete or reopen lessons and calculate dashboard progress.
+- Create, edit, and delete courses through the admin page.
+- Create, edit, and delete course lessons.
+- Preserve progress and enrollment data in PostgreSQL.
+- Apply cascading database constraints for deleted courses and lessons.
 
 ## API reference
 
-All endpoints are prefixed with `/api` and use JSON unless noted.
+All endpoints are prefixed with `/api`.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | API + database health |
-| GET | `/students/demo` | Get seeded demo student |
+| GET | `/health` | Check API and database connectivity |
+| GET | `/students/demo` | Get the seeded demo student |
 | GET | `/courses` | List published courses |
-| GET | `/courses/:id` | Course details, ordered lessons |
-| POST | `/courses` | Create course |
-| PATCH | `/courses/:id` | Update course fields |
-| DELETE | `/courses/:id` | Delete course and dependent records |
-| GET | `/courses/:courseId/lessons` | List ordered lessons |
-| POST | `/courses/:courseId/lessons` | Add lesson (optional positive `position`) |
-| GET | `/lessons/:id` | Get lesson and course |
-| PATCH | `/lessons/:id` | Update lesson title/content/position |
-| DELETE | `/lessons/:id` | Delete lesson and its progress |
-| GET | `/students/:studentId/enrollments` | List student's enrollments |
-| POST | `/enrollments` | Enroll `{ "studentId": "...", "courseId": "..." }` |
-| GET | `/students/:studentId/progress/:courseId` | Course progress and per-lesson status |
-| PATCH | `/students/:studentId/lessons/:lessonId/progress` | Set `{ "completed": true }` or false |
+| GET | `/courses/:id` | Get a course and ordered lessons |
+| POST | `/courses` | Create a course |
+| PATCH | `/courses/:id` | Update a course |
+| DELETE | `/courses/:id` | Delete a course and dependent records |
+| GET | `/courses/:courseId/lessons` | List ordered course lessons |
+| POST | `/courses/:courseId/lessons` | Create a lesson |
+| GET | `/lessons/:id` | Get a lesson |
+| PATCH | `/lessons/:id` | Update a lesson |
+| DELETE | `/lessons/:id` | Delete a lesson and lesson progress |
+| GET | `/students/:studentId/enrollments` | List student enrollments |
+| POST | `/enrollments` | Enroll a student in a course |
+| GET | `/students/:studentId/progress/:courseId` | Get course progress |
+| PATCH | `/students/:studentId/lessons/:lessonId/progress` | Set lesson completion |
 
-### Example requests
+### API examples
 
 ```bash
-# Health
 curl http://localhost:5000/api/health
-
-# Browse courses
 curl http://localhost:5000/api/courses
-
-# Get demo student ID
 curl http://localhost:5000/api/students/demo
-
-# Create a course
-curl -X POST http://localhost:5000/api/courses \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Node.js Basics","description":"Learn server-side JavaScript with Node.js.","category":"Development"}'
 ```
 
-For enrollment and progress, first copy the student and course IDs returned by the API:
+Create a course:
+
+```bash
+curl -X POST http://localhost:5000/api/courses \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Node.js Basics","description":"Learn server-side JavaScript.","category":"Development"}'
+```
+
+Enrollment and progress require IDs returned by the API:
 
 ```bash
 curl -X POST http://localhost:5000/api/enrollments \
@@ -159,95 +210,152 @@ curl -X PATCH http://localhost:5000/api/students/STUDENT_ID/lessons/LESSON_ID/pr
   -d '{"completed":true}'
 ```
 
-## Database persistence checks
-
-1. Enroll the demo student and complete one or more lessons in the browser.
-2. Refresh the page; the dashboard reads enrollment and progress from the API/database.
-3. Stop the backend and frontend. Do **not** delete or recreate the PostgreSQL database.
-4. Start them again and revisit `/dashboard`; enrollment and progress should remain.
-5. Inspect records using `psql`:
-
-```sql
-SELECT * FROM "Student";
-SELECT * FROM "Course";
-SELECT * FROM "Enrollment";
-SELECT * FROM "LessonProgress";
-```
-
-Prisma Studio is also useful for learning:
+Docker API calls use the same `/api` paths through port 8081:
 
 ```bash
+curl http://localhost:8081/api/courses
+```
+
+## Database workflows
+
+Generate the Prisma client:
+
+```powershell
 cd backend
+npm run db:generate
+```
+
+Apply migrations locally:
+
+```powershell
+npm run db:migrate
+```
+
+Seed demo records locally:
+
+```powershell
+npm run db:seed
+```
+
+Open Prisma Studio:
+
+```powershell
 npx prisma studio
 ```
 
-## Scripts
+For a schema change:
+
+```powershell
+cd backend
+npx prisma migrate dev --name describe_your_change
+npm run db:generate
+git add prisma
+git commit -m "Update Prisma schema"
+```
+
+For production or Docker migrations, use `npx prisma migrate deploy`. It applies checked-in migrations without generating a new migration.
+
+## npm scripts
 
 ### Backend
 
 | Script | Description |
 |---|---|
-| `npm run dev` | Run TypeScript with `tsx watch` |
-| `npm run build` | Generate Prisma Client and compile TypeScript into `dist/` |
-| `npm start` | Run compiled JavaScript (`node dist/server.js`) |
+| `npm run dev` | Run Express with `tsx watch` |
+| `npm run build` | Generate Prisma client and compile TypeScript |
+| `npm start` | Run compiled Express server |
 | `npm run typecheck` | Type-check without emitting files |
-| `npm run db:migrate` | Run Prisma development migrations |
-| `npm run db:generate` | Generate Prisma Client |
-| `npm run db:seed` | Seed demo student and courses |
+| `npm run db:migrate` | Run development migrations |
+| `npm run db:generate` | Generate Prisma client |
+| `npm run db:seed` | Seed the demo student and courses |
 
 ### Frontend
 
 | Script | Description |
 |---|---|
-| `npm run dev` | Start Vite development server |
-| `npm run build` | Type-check and create production bundle in `dist/` |
-| `npm run preview` | Preview production frontend build |
-| `npm run typecheck` | Run TypeScript project type-check |
+| `npm run dev` | Start Vite on port 5173 |
+| `npm run build` | Type-check and build `dist/` |
+| `npm run preview` | Preview the production bundle |
+| `npm run typecheck` | Run frontend TypeScript type-checking |
 
-## Migrations and schema changes
+## Persistence check
 
-Edit `backend/prisma/schema.prisma`, then run:
+1. Start the app and open `/dashboard`.
+2. Enroll the demo student in a course.
+3. Complete one or more lessons.
+4. Refresh the page and confirm progress remains.
+5. Stop and restart the containers or backend.
+6. Confirm enrollment and progress still appear.
 
-```bash
-cd backend
-npx prisma migrate dev --name describe_your_change
-npm run db:generate
+In Docker, verify database records from the PostgreSQL container:
+
+```powershell
+docker compose exec db psql -U postgres -d docker_lms -c 'SELECT * FROM "Student";'
+docker compose exec db psql -U postgres -d docker_lms -c 'SELECT * FROM "Enrollment";'
+docker compose exec db psql -U postgres -d docker_lms -c 'SELECT * FROM "LessonProgress";'
 ```
 
-Commit the generated migration directory. For a production deployment, apply committed migrations with `npx prisma migrate deploy` (not `migrate dev`).
+## Security and deployment notes
 
-The initial migration is checked into `prisma/migrations/20261218000000_init/`. `npm run db:migrate` creates the database schema from it.
-
-## Type safety and design notes
-
-- Both applications enable TypeScript strict mode; application source files are `.ts` or `.tsx`.
-- Zod validates request bodies at runtime; TypeScript types are inferred/derived where practical, and Prisma supplies database model types.
-- Express 5 forwards rejected async route-handler promises to centralized error middleware.
-- Errors use a consistent `{ "error": "..." }` response; validation errors also include `details`.
-- The database enforces unique student email, unique enrollment per student/course, unique progress per student/lesson, and unique lesson order per course.
-- Deleting a course cascades to lessons and enrollments; deleting lessons cascades to associated progress.
-- The admin API itself is not protected. It is unsafe to publish this app as-is to the internet.
+- The app has no authentication or authorization.
+- The `/admin` interface and course/lesson mutation API are development-only.
+- Do not expose this Compose setup as an internet-facing production deployment without adding authentication, authorization, HTTPS, rate limiting, and deployment-grade secrets management.
+- The backend CORS origin must match the browser origin. Local development uses `http://localhost:5173`; Docker uses `http://localhost:8081`.
+- Environment files and passwords must not be committed.
 
 ## Troubleshooting
 
-**`P1001: Can't reach database server`** — Ensure PostgreSQL is running, port 5432 is reachable, and `DATABASE_URL` has the correct host, port, username, password, and database name.
+### Docker: database password or URL mismatch
 
-**`P1003: Database does not exist`** — Create `docker_lms` in PostgreSQL, then rerun `npm run db:migrate`.
+Keep `POSTGRES_PASSWORD` and the password in `DATABASE_URL` identical. Recreate `.env` from `.env.example` and rebuild:
 
-**Prisma Client not generated / missing generated client** — Run `npm run db:generate` in `backend/` after installing dependencies or changing the schema.
+```powershell
+docker compose down
+docker compose up --build
+```
 
-**Demo student not found** — Run `npm run db:seed` in `backend/` and refresh the frontend.
+### Docker: migration or seed failure
 
-**Browser CORS error** — Confirm backend `FRONTEND_URL=http://localhost:5173` exactly matches the URL used by Vite. Restart the backend after changing `.env`.
+Check logs:
 
-**Frontend cannot connect** — Confirm the backend is running on port 5000 and `frontend/.env` has the correct `VITE_API_URL`. Restart Vite after editing frontend environment variables.
+```powershell
+docker compose logs backend
+docker compose logs db
+docker compose ps
+```
 
-**Port already in use** — Stop the other process or change `PORT` in backend `.env`. If you change the backend port, update `VITE_API_URL` too.
+Ensure the database container is healthy and `DATABASE_URL` uses host `db`.
 
-**Migration drift or local data issues** — Do not use `prisma migrate reset` unless you are happy to drop all local data. It deletes the database contents.
+### Local: `P1001` cannot reach database
 
-## Preparing for Docker later (not implemented here)
+Verify PostgreSQL is running, accepts connections on port 5432, and `DATABASE_URL` contains the correct host and credentials.
 
-The separation is intentional: build the frontend independently, compile the backend independently, and configure the backend database host through `DATABASE_URL`. In a future Compose network, the backend's database hostname will be the PostgreSQL service name (for example `postgres`), not `localhost`. A container's `localhost` refers to that same container. Use a named PostgreSQL volume in Compose to preserve database files across container replacement. Keep secrets in runtime environment variables and run `prisma migrate deploy` as a controlled deployment step.
+### Local: `P1003` database does not exist
 
-No Dockerfile or Compose file is included, as requested.
+Create `docker_lms`, then rerun:
+
+```powershell
+npm run db:migrate
+npm run db:seed
+```
+
+### Browser shows CORS errors
+
+Confirm `FRONTEND_URL` matches the exact origin used in the browser:
+
+- Local: `http://localhost:5173`
+- Docker: `http://localhost:8081`
+
+Restart the backend after changing its environment.
+
+### Frontend cannot reach the API
+
+For local development, confirm Express is running on port 5000 and Vite is proxying `/api` to that port. For Docker, access the app through port 8081 and use `/api` endpoints through Nginx.
+
+### Port already in use
+
+Stop the conflicting process or change the relevant local port and related environment/CORS settings:
+
+- Backend: `PORT`
+- Vite: update `vite.config.ts` server configuration
+- Docker web: update the `8081:80` mapping in `compose.yml`
