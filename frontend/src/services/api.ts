@@ -1,6 +1,6 @@
-const API_URL = (
-	import.meta.env.VITE_API_URL || "http://localhost:5000"
-).replace(/\/$/, "");
+// const API_URL = (
+// 	import.meta.env.VITE_API_URL || "http://localhost:5000"
+// ).replace(/\/$/, "");
 
 export class ApiError extends Error {
 	constructor(
@@ -18,7 +18,7 @@ export async function api<T>(
 ): Promise<T> {
 	let response: Response;
 	try {
-		response = await fetch(`${API_URL}/api${path}`, {
+		response = await fetch(`/api${path}`, {
 			...options,
 			headers: { "Content-Type": "application/json", ...options.headers },
 		});
