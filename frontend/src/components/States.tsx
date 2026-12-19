@@ -21,7 +21,11 @@ export function ErrorMessage({
 				{message}
 			</div>
 			{retry && (
-				<button onClick={retry} className="mt-2 font-bold underline">
+				<button
+					type="button"
+					onClick={retry}
+					className="mt-2 font-bold underline"
+				>
 					Try again
 				</button>
 			)}

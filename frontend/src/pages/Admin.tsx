@@ -1,9 +1,9 @@
-import { Plus, Trash2, Pencil, BookOpen, AlertTriangle } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { AlertTriangle, BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { ErrorMessage, Loading } from "../components/States";
 import { useAsync } from "../hooks/useAsync";
 import { api } from "../services/api";
 import type { Course, Lesson } from "../types";
-import { ErrorMessage, Loading } from "../components/States";
 
 export function Admin() {
 	const {
@@ -24,6 +24,7 @@ export function Admin() {
 	const [busy, setBusy] = useState(false);
 	const [editId, setEditId] = useState("");
 	const current = courses?.find((course) => course.id === selected);
+
 	async function saveCourse(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
@@ -46,6 +47,7 @@ export function Admin() {
 			setBusy(false);
 		}
 	}
+
 	async function addLesson(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!selected) return;
@@ -68,6 +70,7 @@ export function Admin() {
 			setBusy(false);
 		}
 	}
+
 	async function removeCourse(id: string) {
 		if (
 			!window.confirm(
@@ -86,6 +89,7 @@ export function Admin() {
 			);
 		}
 	}
+
 	async function updateLesson(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!editingLesson) return;
@@ -113,6 +117,7 @@ export function Admin() {
 			setBusy(false);
 		}
 	}
+
 	async function removeLesson(id: string) {
 		try {
 			await api(`/lessons/${id}`, { method: "DELETE" });
@@ -124,12 +129,14 @@ export function Admin() {
 			);
 		}
 	}
+
 	function editLesson(lesson: Lesson) {
 		setEditingLesson(lesson.id);
 		setLessonTitle(lesson.title);
 		setLessonContent(lesson.content);
 		setLessonPosition(String(lesson.position));
 	}
+
 	function editCourse(course: Course) {
 		setEditId(course.id);
 		setTitle(course.title);
@@ -137,9 +144,11 @@ export function Admin() {
 		setCategory(course.category);
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}
+
 	if (loading) return <Loading />;
-	if (error)
-		return <ErrorMessage message={error} retry={() => void refresh()} />;
+
+	if (error) return <ErrorMessage message={error} retry={() => refresh()} />;
+
 	return (
 		<>
 			<div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -159,7 +168,7 @@ export function Admin() {
 			</div>
 			<div className="mt-7 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
 				<form
-					onSubmit={(event) => void saveCourse(event)}
+					onSubmit={(event) => saveCourse(event)}
 					className="h-fit rounded-2xl border border-slate-200 bg-white p-6"
 				>
 					<h2 className="text-lg font-extrabold">
@@ -200,6 +209,7 @@ export function Admin() {
 						</label>
 						<div className="flex gap-2">
 							<button
+								type="button"
 								disabled={busy}
 								className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
 							>
@@ -228,6 +238,7 @@ export function Admin() {
 						{courses?.map((course) => (
 							<div key={course.id} className="flex items-center gap-3 py-3">
 								<button
+									type="button"
 									onClick={() => setSelected(course.id)}
 									className={`min-w-0 flex-1 text-left ${selected === course.id ? "text-indigo-700" : ""}`}
 								>
@@ -237,6 +248,7 @@ export function Admin() {
 									</p>
 								</button>
 								<button
+									type="button"
 									onClick={() => editCourse(course)}
 									aria-label="Edit course"
 									className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
@@ -244,7 +256,8 @@ export function Admin() {
 									<Pencil size={16} />
 								</button>
 								<button
-									onClick={() => void removeCourse(course.id)}
+									type="button"
+									onClick={() => removeCourse(course.id)}
 									aria-label="Delete course"
 									className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
 								>
@@ -260,7 +273,7 @@ export function Admin() {
 					<h2 className="text-xl font-extrabold">Lessons · {current.title}</h2>
 					<form
 						onSubmit={(event) =>
-							void (editingLesson ? updateLesson(event) : addLesson(event))
+							editingLesson ? updateLesson(event) : addLesson(event)
 						}
 						className="mt-5 grid gap-3 md:grid-cols-[1fr_2fr_90px_auto]"
 					>
@@ -289,6 +302,7 @@ export function Admin() {
 						/>
 						<div className="flex gap-2">
 							<button
+								type="button"
 								disabled={busy}
 								className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white"
 							>
@@ -317,6 +331,7 @@ export function Admin() {
 									{lesson.position}. {lesson.title}
 								</span>
 								<button
+									type="button"
 									onClick={() => editLesson(lesson)}
 									aria-label="Edit lesson"
 									className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
@@ -324,7 +339,8 @@ export function Admin() {
 									<Pencil size={16} />
 								</button>
 								<button
-									onClick={() => void removeLesson(lesson.id)}
+									type="button"
+									onClick={() => removeLesson(lesson.id)}
 									aria-label="Delete lesson"
 									className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
 								>
